@@ -9,21 +9,29 @@ source: https://github.com/harvester/harvester/issues/8436#issuecomment-65144058
 
 ### 1. Install the Resource Health Controller
 
-The controller lives in [harvester/resource-health-controller](https://github.com/harvester/resource-health-controller). Clone it first, and run the commands below from the repository root:
+The controller is delivered as the experimental `harvester-resource-health-controller` add-on. Its manifest lives in [`addons/standalone/harvester-resource-health-controller`](https://github.com/harvester/harvester/tree/master/addons/standalone/harvester-resource-health-controller). Make sure `kubectl` is connected to the target Harvester cluster, then register the add-on:
 
 ```bash
-git clone https://github.com/harvester/resource-health-controller.git
-cd resource-health-controller
+kubectl apply -f https://raw.githubusercontent.com/harvester/harvester/refs/heads/master/addons/standalone/harvester-resource-health-controller/addon.yaml
 ```
 
-Make sure `kubectl` is connected to the target Harvester cluster, then run:
+> The manifest is only available on `master` for now. Once a release tag ships it (expected from `v1.10.0-rc4`), use the tag instead of `refs/heads/master` in the URL.
+
+The add-on is registered with `enabled: false`, so enable it:
 
 ```bash
-helm install harvester-resource-health-controller ./chart \
-  -n harvester-system \
-  --set image.repository=jk82421/harvester-resource-health-controller \
-  --set image.tag=dev-18
+kubectl -n harvester-system patch addons.harvesterhci.io harvester-resource-health-controller \
+  --type merge -p '{"spec":{"enabled":true}}'
 ```
+
+Wait until the add-on is deployed:
+
+```bash
+kubectl -n harvester-system get addons.harvesterhci.io harvester-resource-health-controller \
+  -o jsonpath='{.status.status}{"\n"}'
+```
+
+Confirm that the output is `AddonDeploySuccessful`.
 
 ### 2. Verify ComponentHealth Resources
 
