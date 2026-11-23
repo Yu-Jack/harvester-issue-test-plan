@@ -41,21 +41,11 @@ kubectl get componenthealth
 
 Confirm that the command lists the `ComponentHealth` resources.
 
-### 3. Run the Harvester UI Extension
+### 3. Locate the Component Health Dashboard
 
-1. Check out the code from [Harvester UI Extension PR #1209](https://github.com/harvester/harvester-ui-extension/pull/1209).
-2. In the extension project directory, install dependencies and start the development server:
+Open the Harvester dashboard. The component health checks are shown in the **Components** tab of the **Events** section.
 
-```bash
-yarn
-
-RANCHER_ENV=harvester \
-VUE_APP_SERVER_VERSION=v1.10.0 \
-API=https://<your-harvester-dashboard-url> \
-yarn dev
-```
-
-Replace `<your-harvester-dashboard-url>` with the URL of the target Harvester dashboard.
+![dashboard components](images/harvester-8436/dashboard-components.png)
 
 ## Test Cases
 
