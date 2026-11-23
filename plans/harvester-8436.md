@@ -43,6 +43,8 @@ Confirm that the command lists the `ComponentHealth` resources.
 
 ### 3. Locate the Component Health Dashboard
 
+> Requires Harvester `v1.10.0-rc3` or later, which includes the Component Health dashboard UI.
+
 Open the Harvester dashboard. The component health checks are shown in the **Components** tab of the **Events** section.
 
 ![dashboard components](images/harvester-8436/dashboard-components.png)
