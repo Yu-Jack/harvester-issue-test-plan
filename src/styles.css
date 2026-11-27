@@ -66,3 +66,11 @@ h3.case-heading input { width:18px; height:18px; flex:none; cursor:pointer; }
   nav { width:auto; max-height:40vh; border-right:0; border-bottom:1px solid var(--line); }
   main { padding:8px 16px 48px; }
 }
+.code-block { position:relative; margin:1em 0; }
+.code-block pre { margin:0; }
+.copy-btn { position:absolute; top:6px; right:6px; padding:2px 8px; font-size:12px; color:var(--muted); background:var(--bg); border:1px solid var(--line); border-radius:6px; cursor:pointer; opacity:0; transition:opacity .15s; }
+.code-block:hover .copy-btn, .copy-btn:focus-visible, .copy-btn.copied, .copy-btn.failed { opacity:1; }
+.copy-btn:hover { color:var(--fg); border-color:var(--muted); }
+.copy-btn.copied { color:#1a7f37; border-color:#1a7f37; }
+.copy-btn.failed { color:#cf222e; border-color:#cf222e; }
+@media (hover:none) { .copy-btn { opacity:1; } }

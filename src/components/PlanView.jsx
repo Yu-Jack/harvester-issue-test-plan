@@ -5,6 +5,7 @@ import rehypeMark from '../rehypeMark.js';
 import { extractHeadings, rehypeHeadingIds } from '../headings.js';
 import { calloutClass } from '../callouts.js';
 import { testCaseIds, useProgress } from '../progress.js';
+import CodeBlock from './CodeBlock.jsx';
 import Lightbox from './Lightbox.jsx';
 import Outline from './Outline.jsx';
 
@@ -25,6 +26,7 @@ export default function PlanView({ plan, terms }) {
         {children}
       </h3>
     ),
+    pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
     img: ({ src, alt }) => (
       <img src={src} alt={alt} className="zoomable" onClick={() => setZoom({ src, alt })} />
     ),
