@@ -15,22 +15,46 @@ When you select this mixed MIG geometry on an A100 40 GB in the Harvester UI:
 
 the UI writes `profileSpec` with the small profiles first (`1g.5gb`, then `2g.10gb`, then `3g.20gb`).
 
-Before the fix, pcidevices created the MIG instances in the same order as `profileSpec`. It looked like it sorted the profiles, but it didn't. So the small instances were created first, and NVIDIA placed them in a way that left no contiguous 4-slice block for `3g.20gb`:
+Before the fix, pcidevices created the MIG instances in the same order as `profileSpec`. It looked like it sorted the profiles, but it didn't. The fix ([harvester/pcidevices#335](https://github.com/harvester/pcidevices/pull/335)) sorts the profiles by profile ID before creating them, so the creation order no longer depends on the `profileSpec` (or UI) order. NVIDIA gives larger profiles smaller IDs (`3g.20gb` = 9, `2g.10gb` = 14, `1g.5gb` = 19), so the large profiles are created first.
+
+An A100 40 GB has 8 slices (0–7). `3g.20gb` needs 4 contiguous slices, at `0:4` or `4:4`:
 
 ```
-Slice:  [ 0 ][ 1 ][ 2 ][ 3 ][ 4 ][ 5 ][ 6 ][ 7 ]
-         ─── 2g ───  free free  1g  free  1g  free
+profileSpec order from the UI:  1g.5gb ×2  →  2g.10gb ×1  →  3g.20gb ×1
+profile ID:                      19              14              9
+
+═══════════════ Before the fix: created in profileSpec order ═══════════════
+
+ Order: 1g → 1g → 2g → 3g
+
+ Slice:   [ 0 ][ 1 ][ 2 ][ 3 ][ 4 ][ 5 ][ 6 ][ 7 ]
+ ① 1g                          ■■■
+ ② 1g                                    ■■■
+ ③ 2g     ■■■■■■■■
+ ───────────────────────────────────────────────────
+ Result:  [ 2g     ][   ][   ][1g ][   ][1g ][   ]   (empty = free)
+
+ ④ 3g needs 0:4 or 4:4
+     0:4 → slices 0, 1 are used by 2g  ✗
+     4:4 → slices 4, 6 are used by 1g  ✗
+     4 slices are free, but not contiguous
+     → exit code 23 → out-of-sync ❌
+
+═════════ After the fix: sorted by profile ID (9 → 14 → 19) ═════════
+
+ Order: 3g → 2g → 1g → 1g   (smaller ID = larger profile)
+
+ Slice:   [ 0 ][ 1 ][ 2 ][ 3 ][ 4 ][ 5 ][ 6 ][ 7 ]
+ ① 3g                          ■■■■■■■■■■■■■■■■■■
+ ② 2g     ■■■■■■■■
+ ③ 1g               ■■■
+ ④ 1g                    ■■■
+ ───────────────────────────────────────────────────
+ Result:  [ 2g     ][1g ][1g ][        3g         ]
+                                       → synced ✅
 ```
 
-Four slices are still free, but they are not contiguous. Creating `3g.20gb` fails with exit code 23, and the MigConfiguration goes `out-of-sync`.
-
-The fix ([harvester/pcidevices#335](https://github.com/harvester/pcidevices/pull/335)) sorts the profiles by profile ID before creating them. The creation order no longer depends on the `profileSpec` (or UI) order. NVIDIA gives larger profiles smaller IDs (`3g.20gb` = 9, `2g.10gb` = 14, `1g.5gb` = 19), so the large profiles are created first and the small ones use the remaining space:
-
-```
-3g.20gb → 4:4
-2g.10gb → 0:2
-1g.5gb  → 2:1, 3:1
-```
+The "before" placement is from the real `nvidia-smi mig -lgi` output in the issue. The "after" placement is from the workaround result in the issue.
 
 ## Environment
 
