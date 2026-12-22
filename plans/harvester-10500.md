@@ -28,26 +28,24 @@ Three extra disks are used:
 
 | Item | Value |
 | --- | --- |
-| Harvester | `v1.10.0-rc5`, Longhorn v1 storage |
-| Node under test | `harverster1.dap.sys` (libvirt domain `test5`) |
+| Harvester | A version without this fix (e.g. `v1.10.0`), Longhorn v1 storage |
+| Node under test | `harverster1.dap.sys` |
 | NDM images | The new release images with the fix, for both `node-disk-manager` and `node-disk-manager-webhook` |
 
 ### 1. Attach three disks to the node
 
-On the libvirt host, attach three 1 GB disks to the domain of the node under test with `attach-disk.sh` (it creates a qcow2 image under `/tmp/libvirt_disks` and hot-plugs it on a virtio-scsi controller):
+On the libvirt host, attach three 1 GB disks to the node under test with [`attach_disk.sh`](https://github.com/harvester/ipxe-examples/blob/main/vagrant-pxe-harvester/attach_disk.sh) from `harvester/ipxe-examples`. It creates a qcow2 image next to the node's system disk and hot-plugs it on a virtio-scsi controller. Run it in the `vagrant-pxe-harvester` directory, the first argument is the node number (`harvester-node-<N>`):
 
 ```bash
-./attach-disk.sh test5 sda 1
-./attach-disk.sh test5 sdb 1
-./attach-disk.sh test5 sdc 1
-virsh domblklist test5
+./attach_disk.sh 0 1 sda
+./attach_disk.sh 0 1 sdb
+./attach_disk.sh 0 1 sdc
 ```
 
-```
- vda      /var/lib/libvirt/images/test5.qcow2
- sda      /tmp/libvirt_disks/test5-sda.qcow2
- sdb      /tmp/libvirt_disks/test5-sdb.qcow2
- sdc      /tmp/libvirt_disks/test5-sdc.qcow2
+Check the disks are attached to the domain of the node:
+
+```bash
+virsh domblklist <domain of the node>
 ```
 
 > Attach `sdb` and `sdc` only after the upgrade in Test Case 1, so that they are handled by the new image only.
@@ -425,7 +423,7 @@ kubectl -n harvester-system edit cm harvester-node-disk-manager
 Remove the extra disks from the node in the Harvester UI, then detach them on the libvirt host:
 
 ```bash
-virsh detach-disk test5 sda --live
-virsh detach-disk test5 sdb --live
-virsh detach-disk test5 sdc --live
+virsh detach-disk <domain of the node> sda --live
+virsh detach-disk <domain of the node> sdb --live
+virsh detach-disk <domain of the node> sdc --live
 ```
