@@ -8,7 +8,7 @@ export default function Outline({ headings, scrollRoot, testCases, done, toggle 
     const root = scrollRoot.current;
     if (!root || !headings.length) return;
     const onScroll = () => {
-      const top = root.getBoundingClientRect().top + 24;
+      const top = root.getBoundingClientRect().top + 80; // below the sticky view bar
       let cur = headings[0].id;
       for (const h of headings) {
         const el = document.getElementById(h.id);

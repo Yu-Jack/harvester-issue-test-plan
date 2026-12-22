@@ -13,7 +13,7 @@ export function createSlugger() {
   };
 }
 
-const plainText = (md) =>
+export const plainText = (md) =>
   md.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_~]/g, '');
 
 // Headings (h1-h3) of a markdown body, ignoring fenced code blocks.

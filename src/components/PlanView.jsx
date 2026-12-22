@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeMark from '../rehypeMark.js';
@@ -8,9 +8,19 @@ import { testCaseIds, useProgress } from '../progress.js';
 import CodeBlock from './CodeBlock.jsx';
 import Lightbox from './Lightbox.jsx';
 import Outline from './Outline.jsx';
+import SummaryView from './SummaryView.jsx';
+
+const VIEW_KEY = 'plan-view';
+// Summary is the default; the full plan is one click away.
+const loadView = () => { try { return localStorage.getItem(VIEW_KEY) || 'summary'; } catch { return 'summary'; } };
 
 export default function PlanView({ plan, terms }) {
   const [zoom, setZoom] = useState(null);
+  const [view, setView] = useState(loadView);
+  const changeView = useCallback((v) => {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ }
+  }, []);
   const scrollRoot = useRef(null);
   const headings = useMemo(() => extractHeadings(plan.body), [plan.body]);
   const rehypePlugins = useMemo(() => [rehypeHeadingIds, [rehypeMark, { terms }]], [terms]);
@@ -18,6 +28,14 @@ export default function PlanView({ plan, terms }) {
   const { done, toggle } = useProgress(plan.id);
   const components = useMemo(() => ({
     p: ({ node, children }) => <p className={calloutClass(node)}>{children}</p>,
+    h2: ({ id, children }) => (
+      <h2 id={id} className={testCases.has(id) ? 'case-heading' : undefined}>
+        {testCases.has(id) && (
+          <input type="checkbox" checked={done.has(id)} onChange={() => toggle(id)} aria-label="Mark as tested" />
+        )}
+        {children}
+      </h2>
+    ),
     h3: ({ id, children }) => (
       <h3 id={id} className={testCases.has(id) ? 'case-heading' : undefined}>
         {testCases.has(id) && (
@@ -32,8 +50,13 @@ export default function PlanView({ plan, terms }) {
     ),
   }), [testCases, done, toggle]);
 
-  // New plan: start from the top.
-  useEffect(() => { scrollRoot.current?.scrollTo(0, 0); }, [plan.id]);
+  // New plan or view: start from the top.
+  useEffect(() => { scrollRoot.current?.scrollTo(0, 0); }, [plan.id, view]);
+  // The summary only renders the test cases, so the outline lists only those.
+  const outline = useMemo(
+    () => (view === 'summary' ? headings.filter((h) => testCases.has(h.id)) : headings),
+    [view, headings, testCases],
+  );
 
   return (
     <div className="content" ref={scrollRoot}>
@@ -46,9 +69,22 @@ export default function PlanView({ plan, terms }) {
           </a>
           {plan.source && <> · <a href={plan.source} target="_blank" rel="noopener noreferrer">original comment</a></>}
         </p>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>{plan.body}</ReactMarkdown>
+        <div className="view-bar">
+          <span className="view-bar-label">View</span>
+          <div className="view-switch" role="group" aria-label="View">
+            <button type="button" className={view === 'summary' ? 'active' : ''} aria-pressed={view === 'summary'} onClick={() => changeView('summary')}>
+              Summary<span className="view-hint">do / test / expect</span>
+            </button>
+            <button type="button" className={view === 'full' ? 'active' : ''} aria-pressed={view === 'full'} onClick={() => changeView('full')}>
+              Full plan<span className="view-hint">everything</span>
+            </button>
+          </div>
+        </div>
+        {view === 'summary'
+          ? <SummaryView plan={plan} terms={terms} done={done} toggle={toggle} onZoom={setZoom} />
+          : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>{plan.body}</ReactMarkdown>}
       </main>
-      <Outline headings={headings} scrollRoot={scrollRoot} testCases={testCases} done={done} toggle={toggle} />
+      <Outline key={view} headings={outline} scrollRoot={scrollRoot} testCases={testCases} done={done} toggle={toggle} />
     </div>
   );
 }
