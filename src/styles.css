@@ -105,3 +105,19 @@ h2.case-heading input { width:18px; height:18px; flex:none; cursor:pointer; }
 .case-goal-title { margin:6px 0; font-weight:600; font-size:16px; }
 .part-body > :first-child { margin-top:6px; }
 .part-body h4 { margin:12px 0 4px; }
+
+.v-summary { margin:16px 0; padding:12px 16px; border:1px solid var(--line); border-radius:8px; background:var(--code); font-size:16px; }
+.v-bad { color:#cf222e; font-weight:600; }
+.v-case-title { font-weight:400; color:var(--muted); font-size:15px; }
+.v-badge { margin-left:auto; padding:1px 10px; font-size:12px; font-weight:600; border-radius:999px; color:#fff; background:var(--muted); }
+.v-badge.matched { background:#1a7f37; }
+.v-badge.mismatched { background:#cf222e; }
+.v-step { padding:10px 16px 4px; border-left:4px solid var(--muted); }
+.v-step + .v-step { border-top:1px solid var(--line); }
+.v-step.matched { border-left-color:#1a7f37; }
+.v-step.mismatched { border-left-color:#cf222e; }
+.v-step-head { display:flex; align-items:center; gap:10px; }
+.v-step-no { color:var(--muted); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.v-step-desc { font-weight:600; }
+.v-label { margin-top:8px; color:var(--muted); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.v-block .code-block { margin:4px 0 8px; }

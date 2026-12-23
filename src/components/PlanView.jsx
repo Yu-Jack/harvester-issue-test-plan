@@ -9,10 +9,17 @@ import CodeBlock from './CodeBlock.jsx';
 import Lightbox from './Lightbox.jsx';
 import Outline from './Outline.jsx';
 import SummaryView from './SummaryView.jsx';
+import VerifiedView from './VerifiedView.jsx';
+import { tabFromUrl, writeTabToUrl } from '../tab.js';
 
 const VIEW_KEY = 'plan-view';
 // Summary is the default; the full plan is one click away.
-const loadView = () => { try { return localStorage.getItem(VIEW_KEY) || 'summary'; } catch { return 'summary'; } };
+// A ?tab= in the URL wins over the remembered view.
+const loadView = () => {
+  const fromUrl = tabFromUrl();
+  if (fromUrl) return fromUrl;
+  try { return localStorage.getItem(VIEW_KEY) || 'summary'; } catch { return 'summary'; }
+};
 
 export default function PlanView({ plan, terms }) {
   const [zoom, setZoom] = useState(null);
@@ -20,6 +27,7 @@ export default function PlanView({ plan, terms }) {
   const changeView = useCallback((v) => {
     setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ }
+    writeTabToUrl(v);
   }, []);
   const scrollRoot = useRef(null);
   const headings = useMemo(() => extractHeadings(plan.body), [plan.body]);
@@ -54,7 +62,7 @@ export default function PlanView({ plan, terms }) {
   useEffect(() => { scrollRoot.current?.scrollTo(0, 0); }, [plan.id, view]);
   // The summary only renders the test cases, so the outline lists only those.
   const outline = useMemo(
-    () => (view === 'summary' ? headings.filter((h) => testCases.has(h.id)) : headings),
+    () => (view === 'summary' ? headings.filter((h) => testCases.has(h.id)) : view === 'verified' ? [] : headings),
     [view, headings, testCases],
   );
 
@@ -78,9 +86,16 @@ export default function PlanView({ plan, terms }) {
             <button type="button" className={view === 'full' ? 'active' : ''} aria-pressed={view === 'full'} onClick={() => changeView('full')}>
               Full plan<span className="view-hint">everything</span>
             </button>
+            {plan.verified && (
+              <button type="button" className={view === 'verified' ? 'active' : ''} aria-pressed={view === 'verified'} onClick={() => changeView('verified')}>
+                Verified<span className="view-hint">input / output / match</span>
+              </button>
+            )}
           </div>
         </div>
-        {view === 'summary'
+        {view === 'verified' && plan.verified
+          ? <VerifiedView verified={plan.verified} />
+          : view === 'summary' || (view === 'verified' && !plan.verified)
           ? <SummaryView plan={plan} terms={terms} done={done} toggle={toggle} onZoom={setZoom} />
           : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>{plan.body}</ReactMarkdown>}
       </main>

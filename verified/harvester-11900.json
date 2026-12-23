@@ -1,0 +1,118 @@
+{
+  "environment": "Harvester v1.10.0-rc5, 2 nodes, rancher/harvester-webhook:v1.10.0-rc5",
+  "verifiedAt": "2026-12-23",
+  "cases": [
+    {
+      "label": "Test Case 1",
+      "title": "VM without the label does not log a warning",
+      "steps": [
+        {
+          "step": 1,
+          "description": "Show the strategy label of every VM",
+          "input": "kubectl get vm -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,STRATEGY:\".metadata.labels.harvesterhci\\.io/maintain-mode-strategy\"",
+          "output": "NS           NAME   STRATEGY\nalert-test   vm-b   ShutdownAndRestartAfterEnable\ndefault      vm-a   <none>",
+          "expected": "vm-a has no label (<none>), vm-b shows its label",
+          "result": "matched"
+        },
+        {
+          "step": 2,
+          "description": "VMs were restarted after the webhook pods started",
+          "input": "kubectl get vmi -A",
+          "output": "NAMESPACE    NAME   AGE     PHASE     IP            NODENAME     READY\nalert-test   vm-b   4m39s   Running   10.52.1.194   harvester2   True\ndefault      vm-a   4m38s   Running   10.52.1.193   harvester2   True",
+          "expected": "Both VMIs Running and younger than the webhook pods",
+          "result": "matched"
+        },
+        {
+          "step": 3,
+          "description": "Count maintenance-mode lines in each webhook pod",
+          "input": "for p in $(kubectl -n harvester-system get pod -l app.kubernetes.io/component=webhook-server -o name); do\n  echo \"$p: $(kubectl -n harvester-system logs $p | grep -ci 'maintenance\\|maintain')\"\ndone",
+          "output": "pod/harvester-webhook-777b4bcd57-gk2lv: 0\npod/harvester-webhook-777b4bcd57-vb6wz: 0",
+          "expected": "0 in both pods, no warning logged",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "label": "Test Case 2",
+      "title": "VM with a valid label keeps working",
+      "steps": [
+        {
+          "step": 2,
+          "description": "Set a valid label on vm-a",
+          "input": "kubectl -n default label vm vm-a harvesterhci.io/maintain-mode-strategy=Shutdown --overwrite",
+          "output": "virtualmachine.kubevirt.io/vm-a labeled",
+          "expected": "Accepted",
+          "result": "matched"
+        },
+        {
+          "step": 3,
+          "description": "Add an annotation to vm-a",
+          "input": "kubectl -n default annotate vm vm-a test=1 --overwrite",
+          "output": "virtualmachine.kubevirt.io/vm-a annotated",
+          "expected": "Accepted",
+          "result": "matched"
+        },
+        {
+          "step": 4,
+          "description": "Check strategies and webhook log count",
+          "input": "kubectl get vm -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,STRATEGY:\".metadata.labels.harvesterhci\\.io/maintain-mode-strategy\"\n# then the log-count loop from Test Case 1",
+          "output": "NS           NAME         STRATEGY\nalert-test   vm-b         ShutdownAndRestartAfterEnable\ndefault      vm-a         Shutdown\ndefault      vm-nolabel   <none>\npod/harvester-webhook-777b4bcd57-gk2lv: 0\npod/harvester-webhook-777b4bcd57-vb6wz: 0",
+          "expected": "vm-a shows Shutdown, log count stays 0",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "label": "Test Case 3",
+      "title": "Invalid label value is rejected on update",
+      "steps": [
+        {
+          "step": 1,
+          "description": "Set vm-b label to an invalid value",
+          "input": "kubectl -n alert-test label vm vm-b harvesterhci.io/maintain-mode-strategy=invalid-value --overwrite",
+          "output": "The request is invalid: metadata.labels[harvesterhci.io/maintain-mode-strategy]: invalid maintenance mode strategy: invalid-value",
+          "expected": "Denied with: invalid maintenance mode strategy: invalid-value",
+          "result": "matched"
+        },
+        {
+          "step": 3,
+          "description": "Webhook log count after the rejection",
+          "input": "# log-count loop from Test Case 1",
+          "output": "pod/harvester-webhook-777b4bcd57-gk2lv: 0\npod/harvester-webhook-777b4bcd57-vb6wz: 0",
+          "expected": "Still 0 in both pods",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "label": "Test Case 4",
+      "title": "Invalid label value is rejected on create",
+      "steps": [
+        {
+          "step": 4,
+          "description": "Create a VM with label invalid-value",
+          "input": "kubectl create -f a1.json",
+          "output": "The request is invalid: metadata.labels[harvesterhci.io/maintain-mode-strategy]: invalid maintenance mode strategy: invalid-value",
+          "expected": "Denied with: invalid maintenance mode strategy: invalid-value",
+          "result": "matched"
+        },
+        {
+          "step": 4,
+          "description": "Create a VM without the label",
+          "input": "kubectl create -f a0.json",
+          "output": "virtualmachine.kubevirt.io/vm-nolabel created",
+          "expected": "Created",
+          "result": "matched"
+        },
+        {
+          "step": 5,
+          "description": "Webhook log count after both creates",
+          "input": "# log-count loop from Test Case 1",
+          "output": "pod/harvester-webhook-777b4bcd57-gk2lv: 0\npod/harvester-webhook-777b4bcd57-vb6wz: 0",
+          "expected": "Still 0 in both pods",
+          "result": "matched"
+        }
+      ]
+    }
+  ]
+}

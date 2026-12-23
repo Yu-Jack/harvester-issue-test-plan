@@ -5,6 +5,7 @@ const path = require('path');
 
 const dir = path.join(__dirname, '..', 'plans');
 const out = path.join(__dirname, '..', 'src');
+const vdir = path.join(__dirname, '..', 'verified');
 const items = [];
 
 for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()) {
@@ -21,8 +22,14 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()) 
     meta[line.slice(0, i).trim()] = v;
   });
 
+  // Optional verified/<plan-id>.json: recorded inputs/outputs of an actual test run.
+  const id = file.replace(/\.md$/, '');
+  const vfile = path.join(vdir, `${id}.json`);
+  const verified = fs.existsSync(vfile) ? JSON.parse(fs.readFileSync(vfile, 'utf8')) : null;
+
   items.push({
-    id: file.replace(/\.md$/, ''),
+    id,
+    verified,
     file,
     issue: Number(meta.issue),
     repo: meta.repo || 'harvester/harvester',
