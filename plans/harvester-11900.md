@@ -176,8 +176,273 @@ Check that creating a new VM with an invalid label value is denied, and that cre
 
 ### Steps
 1. Export `vm-a`, remove server-set fields (`uid`, `resourceVersion`, `creationTimestamp`, `generation`, `finalizers`, `managedFields`, `status`), rename it, and remove the MAC address and the shared PVC as described above.
-2. Save one copy as `a1.json` with label `harvesterhci.io/maintain-mode-strategy: invalid-value`.
-3. Save another copy as `a0.json` without that label.
+2. Save one copy as `a1.json` with label `harvesterhci.io/maintain-mode-strategy: invalid-value` (name `vm-invalid`):
+
+   ```json
+   {
+     "apiVersion": "kubevirt.io/v1",
+     "kind": "VirtualMachine",
+     "metadata": {
+       "annotations": {
+         "harvesterhci.io/vmRunStrategy": "RerunOnFailure",
+         "kubevirt.io/latest-observed-api-version": "v1",
+         "kubevirt.io/storage-observed-api-version": "v1",
+         "network.harvesterhci.io/ips": "[]"
+       },
+       "labels": {
+         "harvesterhci.io/creator": "harvester",
+         "harvesterhci.io/os": "linux",
+         "harvesterhci.io/maintain-mode-strategy": "invalid-value"
+       },
+       "name": "vm-invalid",
+       "namespace": "default"
+     },
+     "spec": {
+       "runStrategy": "RerunOnFailure",
+       "template": {
+         "metadata": {
+           "annotations": {
+             "harvesterhci.io/sshNames": "[]",
+             "kubevirt.io/pci-topology-version": "v3"
+           },
+           "labels": {
+             "harvesterhci.io/vmName": "vm-a"
+           }
+         },
+         "spec": {
+           "affinity": {},
+           "architecture": "amd64",
+           "domain": {
+             "cpu": {
+               "cores": 1,
+               "maxSockets": 1,
+               "sockets": 1,
+               "threads": 1
+             },
+             "devices": {
+               "disks": [
+                 {
+                   "bootOrder": 1,
+                   "disk": {
+                     "bus": "virtio"
+                   },
+                   "name": "disk-0"
+                 },
+                 {
+                   "disk": {
+                     "bus": "virtio"
+                   },
+                   "name": "cloudinitdisk"
+                 }
+               ],
+               "inputs": [
+                 {
+                   "bus": "usb",
+                   "name": "tablet",
+                   "type": "tablet"
+                 }
+               ],
+               "interfaces": [
+                 {
+                   "masquerade": {},
+                   "model": "virtio",
+                   "name": "default"
+                 }
+               ]
+             },
+             "features": {
+               "acpi": {
+                 "enabled": true
+               }
+             },
+             "firmware": {
+               "serial": "8c894a4e-6736-4af8-8619-b6f90805e633",
+               "uuid": "80556eb1-d3ca-45f9-bcc7-c0bf0593a540"
+             },
+             "machine": {
+               "type": "q35"
+             },
+             "memory": {
+               "guest": "1Gi"
+             },
+             "resources": {
+               "limits": {
+                 "cpu": "1",
+                 "memory": "1Gi"
+               },
+               "requests": {
+                 "cpu": "100m",
+                 "memory": "682Mi"
+               }
+             }
+           },
+           "evictionStrategy": "LiveMigrateIfPossible",
+           "hostname": "vm-a",
+           "networks": [
+             {
+               "name": "default",
+               "pod": {}
+             }
+           ],
+           "terminationGracePeriodSeconds": 120,
+           "volumes": [
+             {
+               "name": "disk-0",
+               "containerDisk": {
+                 "image": "quay.io/containerdisks/ubuntu:22.04"
+               }
+             },
+             {
+               "cloudInitNoCloud": {
+                 "networkDataSecretRef": {
+                   "name": "vm-a-otzuc"
+                 },
+                 "secretRef": {
+                   "name": "vm-a-otzuc"
+                 }
+               },
+               "name": "cloudinitdisk"
+             }
+           ]
+         }
+       }
+     }
+   }
+   ```
+
+3. Save another copy as `a0.json` without that label (name `vm-nolabel`):
+
+   ```json
+   {
+     "apiVersion": "kubevirt.io/v1",
+     "kind": "VirtualMachine",
+     "metadata": {
+       "annotations": {
+         "harvesterhci.io/vmRunStrategy": "RerunOnFailure",
+         "kubevirt.io/latest-observed-api-version": "v1",
+         "kubevirt.io/storage-observed-api-version": "v1",
+         "network.harvesterhci.io/ips": "[]"
+       },
+       "labels": {
+         "harvesterhci.io/creator": "harvester",
+         "harvesterhci.io/os": "linux"
+       },
+       "name": "vm-nolabel",
+       "namespace": "default"
+     },
+     "spec": {
+       "runStrategy": "RerunOnFailure",
+       "template": {
+         "metadata": {
+           "annotations": {
+             "harvesterhci.io/sshNames": "[]",
+             "kubevirt.io/pci-topology-version": "v3"
+           },
+           "labels": {
+             "harvesterhci.io/vmName": "vm-a"
+           }
+         },
+         "spec": {
+           "affinity": {},
+           "architecture": "amd64",
+           "domain": {
+             "cpu": {
+               "cores": 1,
+               "maxSockets": 1,
+               "sockets": 1,
+               "threads": 1
+             },
+             "devices": {
+               "disks": [
+                 {
+                   "bootOrder": 1,
+                   "disk": {
+                     "bus": "virtio"
+                   },
+                   "name": "disk-0"
+                 },
+                 {
+                   "disk": {
+                     "bus": "virtio"
+                   },
+                   "name": "cloudinitdisk"
+                 }
+               ],
+               "inputs": [
+                 {
+                   "bus": "usb",
+                   "name": "tablet",
+                   "type": "tablet"
+                 }
+               ],
+               "interfaces": [
+                 {
+                   "masquerade": {},
+                   "model": "virtio",
+                   "name": "default"
+                 }
+               ]
+             },
+             "features": {
+               "acpi": {
+                 "enabled": true
+               }
+             },
+             "firmware": {
+               "serial": "8c894a4e-6736-4af8-8619-b6f90805e633",
+               "uuid": "80556eb1-d3ca-45f9-bcc7-c0bf0593a540"
+             },
+             "machine": {
+               "type": "q35"
+             },
+             "memory": {
+               "guest": "1Gi"
+             },
+             "resources": {
+               "limits": {
+                 "cpu": "1",
+                 "memory": "1Gi"
+               },
+               "requests": {
+                 "cpu": "100m",
+                 "memory": "682Mi"
+               }
+             }
+           },
+           "evictionStrategy": "LiveMigrateIfPossible",
+           "hostname": "vm-a",
+           "networks": [
+             {
+               "name": "default",
+               "pod": {}
+             }
+           ],
+           "terminationGracePeriodSeconds": 120,
+           "volumes": [
+             {
+               "name": "disk-0",
+               "containerDisk": {
+                 "image": "quay.io/containerdisks/ubuntu:22.04"
+               }
+             },
+             {
+               "cloudInitNoCloud": {
+                 "networkDataSecretRef": {
+                   "name": "vm-a-otzuc"
+                 },
+                 "secretRef": {
+                   "name": "vm-a-otzuc"
+                 }
+               },
+               "name": "cloudinitdisk"
+             }
+           ]
+         }
+       }
+     }
+   }
+   ```
+
 4. Create both with `kubectl create -f`.
 5. Confirm the invalid VM was not created and the webhook log count is still `0`.
 
