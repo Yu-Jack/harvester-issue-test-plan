@@ -53,6 +53,7 @@ export default function PlanView({ plan, terms }) {
       </h3>
     ),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+    table: ({ children }) => <div className="table-wrap"><table>{children}</table></div>,
     img: ({ src, alt }) => (
       <img src={src} alt={alt} className="zoomable" onClick={() => setZoom({ src, alt })} />
     ),

@@ -11,6 +11,7 @@ function Md({ children, terms, onZoom }) {
   const components = useMemo(() => ({
     p: ({ node, children: c }) => <p className={calloutClass(node)}>{c}</p>,
     pre: ({ children: c }) => <CodeBlock>{c}</CodeBlock>,
+    table: ({ children: c }) => <div className="table-wrap"><table>{c}</table></div>,
     img: ({ src, alt }) => <img src={src} alt={alt} className="zoomable" onClick={() => onZoom({ src, alt })} />,
   }), [onZoom]);
   if (!children) return null;
