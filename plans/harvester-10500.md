@@ -393,7 +393,7 @@ Check that vendor filters are checked too, and that a filter is only checked aga
   Error from server (InternalError): admission webhook "validator.harvester-system.harvester-node-disk-manager-webhook" denied the request: Internal error occurred: invalid filters.yaml: the filters exclude provisioned block devices, unprovision them first: b713e4e7-6b42-4cef-bdde-34a3fb93a33b (/dev/sdb on node harverster1.dap.sys, matched by device path filter with device paths: [/dev/sda, /dev/sdc, /dev/sdb])
   ```
 
-## Test Case 8: Unprovision a disk already matched by an ignored filter
+## Test Case 8: Unprovision a disk already matched by an ignored filter (Known Limitation)
 
 Check what happens when an already excluded, provisioned disk is unprovisioned, and verify that the filter takes effect after a subsequent scan.
 
