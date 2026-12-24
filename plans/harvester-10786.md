@@ -2,7 +2,7 @@
 issue: 10786
 repo: harvester/harvester
 title: "[BUG] Harvester CSI Driver controller sidecars crash with SELinux enforcing on guest cluster"
-source: https://github.com/harvester/harvester/issues/10786
+source: https://github.com/harvester/harvester/issues/10786#issuecomment-8026378332
 ---
 
 ## Overview
