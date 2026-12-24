@@ -121,3 +121,4 @@ h2.case-heading input { width:18px; height:18px; flex:none; cursor:pointer; }
 .v-step-desc { font-weight:600; }
 .v-label { margin-top:8px; color:var(--muted); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
 .v-block .code-block { margin:4px 0 8px; }
+.verified-dot { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; background:#1a7f37; }
