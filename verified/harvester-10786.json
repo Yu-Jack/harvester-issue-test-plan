@@ -1,0 +1,166 @@
+{
+  "environment": "Harvester v1.10.0-rc5, Rancher v2.15.3, guest RKE2 v1.36.7+rke2r1 on Rocky Linux 9.9 (SELinux enforcing), CSI chart harvester-csi-driver-0.1.3501 (app v0.2.12)",
+  "verifiedAt": "2026-12-24",
+  "cases": [
+    {
+      "label": "Test Case 1",
+      "title": "SELinux is really applied to the guest node",
+      "steps": [
+        {
+          "step": 1,
+          "description": "SELinux mode, RKE2 setting, policy packages, containerd setting",
+          "input": "getenforce\nsudo grep selinux /etc/rancher/rke2/config.yaml.d/50-rancher.yaml\nrpm -qa | grep -E \"rke2-selinux|container-selinux\"\nsudo grep enable_selinux /var/lib/rancher/rke2/agent/etc/containerd/config.toml",
+          "output": "Enforcing\n  \"selinux\": true,\ncontainer-selinux-2.250.0-1.el9.noarch\nrke2-selinux-0.24-1.el9.noarch\n  enable_selinux = true",
+          "expected": "Enforcing, selinux true, both packages installed, enable_selinux = true",
+          "result": "matched"
+        },
+        {
+          "description": "Installed chart version",
+          "input": "kubectl -n kube-system get deploy harvester-csi-driver-controllers -o jsonpath='{.metadata.labels.helm\\.sh/chart}{\"\\n\"}'",
+          "output": "harvester-csi-driver-0.1.3501",
+          "expected": "0.1.3200 or later (0.1.3100 and earlier do not have the fix)",
+          "result": "matched",
+          "step": 2
+        },
+        {
+          "description": "Chart 0.1.3501 template contains the fix",
+          "input": "kubectl -n kube-system get helmchart harvester-csi-driver -o jsonpath='{.spec.chartContent}' | base64 -d \\\n  | tar -xzO -f - harvester-csi-driver/templates/deployment.yaml | grep -A3 podSecurityContext",
+          "output": "      {{- with .Values.podSecurityContext }}\n      securityContext:\n        {{- toYaml . | nindent 8 }}\n      {{- end }}",
+          "expected": "podSecurityContext is rendered",
+          "result": "matched",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "label": "Test Case 2",
+      "title": "Controllers crash with default values (chart 0.1.3501)",
+      "steps": [
+        {
+          "step": 1,
+          "description": "Controller pods",
+          "input": "kubectl -n kube-system get pods | grep csi-driver-controllers",
+          "output": "harvester-csi-driver-controllers-6d685c7647-hmchd       2/4     Error       20 (98s ago)    6m5s\nharvester-csi-driver-controllers-6d685c7647-j6khv       2/4     Error       20 (16s ago)    6m5s\nharvester-csi-driver-controllers-6d685c7647-kf67p       2/4     Error       20 (19s ago)    6m5s",
+          "expected": "Controllers are not ready (Error / CrashLoopBackOff)",
+          "result": "matched"
+        },
+        {
+          "step": 2,
+          "description": "Pod securityContext",
+          "input": "kubectl -n kube-system get deploy harvester-csi-driver-controllers -o jsonpath='{.spec.template.spec.securityContext}{\"\\n\"}'",
+          "output": "{}",
+          "expected": "Empty",
+          "result": "matched"
+        },
+        {
+          "step": 3,
+          "description": "Sidecar log",
+          "input": "kubectl -n kube-system logs <controller-pod> -c csi-attacher | grep 'permission denied'",
+          "output": "transport: Error while dialing: dial unix /csi/csi.sock: connect: permission denied",
+          "expected": "permission denied on /csi/csi.sock",
+          "result": "matched"
+        },
+        {
+          "step": 4,
+          "description": "Socket label",
+          "input": "sudo ls -lZ /var/lib/kubelet/harvester-plugins/driver.harvesterhci.io/csi.sock",
+          "output": "srwxr-xr-x. 1 root root system_u:object_r:container_var_lib_t:s0 0 Dec 24 07:55 /var/lib/kubelet/harvester-plugins/driver.harvesterhci.io/csi.sock",
+          "expected": "container_var_lib_t",
+          "result": "matched"
+        },
+        {
+          "step": 5,
+          "description": "SELinux denial",
+          "input": "sudo grep 'avc: *denied' /var/log/audit/audit.log | grep csi.sock | tail -1",
+          "output": "type=AVC msg=audit(1798099286.008:4524): avc:  denied  { write } for  pid=39561 comm=\"csi-snapshotter\" name=\"csi.sock\" dev=\"vdb4\" ino=84314281 scontext=system_u:system_r:container_t:s0:c612,c853 tcontext=system_u:object_r:container_var_lib_t:s0 tclass=sock_file permissive=0",
+          "expected": "container_t is denied write on the socket",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "label": "Test Case 3",
+      "title": "Controllers recover with spc_t (chart 0.1.3501)",
+      "steps": [
+        {
+          "description": "Apply the fix in Rancher (Edit as YAML)",
+          "input": "spec:\n  rkeConfig:\n    chartValues:\n      harvester-csi-driver:\n        podSecurityContext:\n          seLinuxOptions:\n            type: spc_t\n\n# then on the guest cluster\nkubectl -n kube-system get helmchartconfig harvester-csi-driver -o jsonpath='{.spec.valuesContent}{\"\\n\"}'",
+          "output": "{\"global\":{\"cattle\":{\"clusterId\":\"c-m-s8x6x96r\"}},\"podSecurityContext\":{\"seLinuxOptions\":{\"type\":\"spc_t\"}}}",
+          "expected": "The value reaches the chart",
+          "result": "matched",
+          "step": 1
+        },
+        {
+          "description": "Chart is re-applied",
+          "input": "kubectl -n kube-system get pods | grep helm-install-harvester-csi-driver",
+          "output": "helm-install-harvester-csi-driver-rml4h                 0/1     Completed   0             23s",
+          "expected": "Helm install job Completed",
+          "result": "matched",
+          "step": 2
+        },
+        {
+          "step": 3,
+          "description": "Controller pods",
+          "input": "kubectl -n kube-system get pods | grep csi-driver-controllers",
+          "output": "harvester-csi-driver-controllers-5fbf4b6c8-9ktp9        4/4     Running     0             102s\nharvester-csi-driver-controllers-5fbf4b6c8-c2hrv        4/4     Running     0             101s\nharvester-csi-driver-controllers-5fbf4b6c8-gwk5z        4/4     Running     0             101s",
+          "expected": "All 4/4 Running, no restarts",
+          "result": "matched"
+        },
+        {
+          "step": 4,
+          "description": "Pod securityContext",
+          "input": "kubectl -n kube-system get deploy harvester-csi-driver-controllers -o jsonpath='{.spec.template.spec.securityContext}{\"\\n\"}'",
+          "output": "{\"seLinuxOptions\":{\"type\":\"spc_t\"}}",
+          "expected": "seLinuxOptions.type is spc_t",
+          "result": "matched"
+        },
+        {
+          "step": 5,
+          "description": "Process contexts (one replica shown)",
+          "input": "sudo ps -eZ | grep -E \"csi-|harvester-csi\"",
+          "output": "system_u:system_r:spc_t:s0:c311,c320 43393 ?     00:00:00 csi-resizer\nsystem_u:system_r:spc_t:s0:c59,c543 43425 ?      00:00:00 csi-provisioner\nsystem_u:system_r:spc_t:s0:c262,c512 43454 ?     00:00:00 csi-attacher\nsystem_u:system_r:spc_t:s0:c108,c541 43484 ?     00:00:00 csi-snapshotter",
+          "expected": "Sidecars run as spc_t",
+          "result": "matched"
+        },
+        {
+          "step": 6,
+          "description": "No new denials, SELinux still enforcing",
+          "input": "sudo grep 'avc: *denied' /var/log/audit/audit.log | grep csi.sock   # count entries newer than the new pods\ngetenforce",
+          "output": "denials after new pods: 0\nEnforcing",
+          "expected": "0 new denials, Enforcing",
+          "result": "matched"
+        }
+      ]
+    },
+    {
+      "label": "Test Case 4",
+      "title": "A volume can be provisioned, attached and used (chart 0.1.3501)",
+      "steps": [
+        {
+          "step": 1,
+          "description": "Create a PVC and a pod that writes to it",
+          "input": "cat <<'EOF' | kubectl create -f -\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: selinux-test-pvc\n  namespace: default\nspec:\n  accessModes: [\"ReadWriteOnce\"]\n  storageClassName: harvester\n  resources:\n    requests:\n      storage: 1Gi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: selinux-test-pod\n  namespace: default\nspec:\n  containers:\n  - name: test\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"echo hello-selinux > /data/test.txt && sync && sleep 86400\"]\n    volumeMounts:\n    - name: data\n      mountPath: /data\n  volumes:\n  - name: data\n    persistentVolumeClaim:\n      claimName: selinux-test-pvc\nEOF",
+          "output": "persistentvolumeclaim/selinux-test-pvc created\npod/selinux-test-pod created\npod/selinux-test-pod condition met",
+          "expected": "Created and Ready",
+          "result": "matched"
+        },
+        {
+          "step": 2,
+          "description": "PVC and pod status",
+          "input": "kubectl get pvc,pod -n default",
+          "output": "NAME                                     STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE\npersistentvolumeclaim/selinux-test-pvc   Bound    pvc-47ece026-ef5f-4047-b8d6-109f52e91ddc   1Gi        RWO            harvester      19s\n\nNAME                   READY   STATUS    RESTARTS   AGE\npod/selinux-test-pod   1/1     Running   0          19s",
+          "expected": "Bound and 1/1 Running",
+          "result": "matched"
+        },
+        {
+          "step": 3,
+          "description": "Read the data back",
+          "input": "kubectl exec selinux-test-pod -- sh -c 'cat /data/test.txt; df -h /data'",
+          "output": "hello-selinux\nFilesystem                Size      Used Available Use% Mounted on\n/dev/sda                973.4M    284.0K    957.1M   0% /data",
+          "expected": "hello-selinux, volume mounted on /data",
+          "result": "matched"
+        }
+      ]
+    }
+  ]
+}
