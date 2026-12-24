@@ -393,6 +393,38 @@ Check that vendor filters are checked too, and that a filter is only checked aga
   Error from server (InternalError): admission webhook "validator.harvester-system.harvester-node-disk-manager-webhook" denied the request: Internal error occurred: invalid filters.yaml: the filters exclude provisioned block devices, unprovision them first: b713e4e7-6b42-4cef-bdde-34a3fb93a33b (/dev/sdb on node harverster1.dap.sys, matched by device path filter with device paths: [/dev/sda, /dev/sdc, /dev/sdb])
   ```
 
+## Test Case 8: Unprovision a disk already matched by an ignored filter
+
+Check what happens when an already excluded, provisioned disk is unprovisioned, and verify that the filter takes effect after a subsequent scan.
+
+> Run this case after Test Case 2 and before Test Case 5. Confirm the disk can be safely removed from Longhorn before proceeding. Recreate the upgrade-path setup before running Test Case 5.
+
+### Steps
+
+1. Keep `/dev/sda` in `excludeDevices`. Confirm that its BlockDevice is `Provisioned` and has `ExcludeFilterIgnored=True`.
+2. Remove the disk from the node's storage in the Harvester UI and wait until `spec.provision` is `false` and `status.provisionPhase` is `Unprovisioned`.
+3. Check whether the BlockDevice and its `ExcludeFilterIgnored` condition remain. Inspect the node's NDM logs for scanner wake events around the unprovisioning.
+4. If the BlockDevice remains, trigger a scan by adding an annotation to the filter ConfigMap:
+
+   ```bash
+   kubectl -n harvester-system annotate cm harvester-node-disk-manager ndm-test-rescan=true --overwrite
+   ```
+
+5. Check the BlockDevice again, then remove the test annotation:
+
+   ```bash
+   kubectl -n harvester-system annotate cm harvester-node-disk-manager ndm-test-rescan-
+   ```
+
+### Expected Results
+
+- In step 2 the disk is unprovisioned. BlockDevice changes do not themselves wake the scanner, so if no later event triggers a scan, the BlockDevice can remain `Active` with `ExcludeFilterIgnored=True` until the next scan. This is a known limitation, not a guarantee that the BlockDevice will remain: another event may already have triggered a scan.
+- In step 5, after the scan completes with `/dev/sda` still excluded, the unprovisioned BlockDevice CR is removed. The filter does not delete the physical disk or its data.
+
+### Observed result
+
+On Longhorn V1, the last scanner wake occurred at 12:01:59 (UTC+8), before the unprovisioning log at 12:02:03. The BlockDevice was subsequently observed as `Unprovisioned` with `ExcludeFilterIgnored=True`, and no later scanner wake was present in the inspected logs.
+
 ## Verification status
 
 Verified on `v1.10.0-rc5` with NDM images that include the fix:
@@ -406,6 +438,7 @@ Verified on `v1.10.0-rc5` with NDM images that include the fix:
 | 5. Condition is cleared | Passed |
 | 6. Exclude after unprovision | Passed |
 | 7. Vendor filters and per-node filters | Passed (only `harverster1.dap.sys` has provisioned extra disks) |
+| 8. Unprovision an already excluded disk | Not run yet (subsequent scan and removal); stale BlockDevice and condition observed |
 
 ## Cleanup
 
