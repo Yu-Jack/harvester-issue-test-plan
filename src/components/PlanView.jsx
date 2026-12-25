@@ -6,6 +6,7 @@ import { extractHeadings, rehypeHeadingIds } from '../headings.js';
 import { calloutClass } from '../callouts.js';
 import { testCaseIds, useProgress } from '../progress.js';
 import CodeBlock from './CodeBlock.jsx';
+import CollapseButton from './CollapseButton.jsx';
 import Lightbox from './Lightbox.jsx';
 import Outline from './Outline.jsx';
 import SummaryView from './SummaryView.jsx';
@@ -21,6 +22,37 @@ const loadView = () => {
   try { return localStorage.getItem(VIEW_KEY) || 'summary'; } catch { return 'summary'; }
 };
 
+// Wraps the body nodes following each test-case heading into a container div so
+// Full plan view can collapse/expand individual test cases.
+function rehypeCaseSections({ testCases }) {
+  return (tree) => {
+    const out = [];
+    const children = tree.children || [];
+    for (let i = 0; i < children.length; i++) {
+      const node = children[i];
+      const level = node.type === 'element' && /^h([23])$/.exec(node.tagName)?.[1];
+      const id = level && node.properties?.id;
+      if (id && testCases.has(id)) {
+        out.push(node);
+        const body = [];
+        const maxLevel = Number(level);
+        while (i + 1 < children.length) {
+          const next = children[i + 1];
+          const nextLevel = next.type === 'element' && /^h([1-3])$/.exec(next.tagName)?.[1];
+          if (nextLevel && Number(nextLevel) <= maxLevel) break;
+          body.push(children[++i]);
+        }
+        if (body.length) {
+          out.push({ type: 'element', tagName: 'div', properties: { 'data-case-body': id }, children: body });
+        }
+      } else {
+        out.push(node);
+      }
+    }
+    tree.children = out;
+  };
+}
+
 export default function PlanView({ plan, terms }) {
   const [zoom, setZoom] = useState(null);
   const [view, setView] = useState(loadView);
@@ -31,33 +63,55 @@ export default function PlanView({ plan, terms }) {
   }, []);
   const scrollRoot = useRef(null);
   const headings = useMemo(() => extractHeadings(plan.body), [plan.body]);
-  const rehypePlugins = useMemo(() => [rehypeHeadingIds, [rehypeMark, { terms }]], [terms]);
   const testCases = useMemo(() => testCaseIds(headings), [headings]);
+  const rehypePlugins = useMemo(
+    () => [rehypeHeadingIds, [rehypeCaseSections, { testCases }], [rehypeMark, { terms }]],
+    [testCases, terms],
+  );
   const { done, toggle } = useProgress(plan.id);
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  useEffect(() => { setCollapsed(new Set()); }, [plan.id]);
+  const toggleCollapse = useCallback((id) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
   const components = useMemo(() => ({
     p: ({ node, children }) => <p className={calloutClass(node)}>{children}</p>,
     h2: ({ id, children }) => (
       <h2 id={id} className={testCases.has(id) ? 'case-heading' : undefined}>
-        {testCases.has(id) && (
-          <input type="checkbox" checked={done.has(id)} onChange={() => toggle(id)} aria-label="Mark as tested" />
-        )}
-        {children}
+        {testCases.has(id) ? (
+          <>
+            <input type="checkbox" checked={done.has(id)} onChange={() => toggle(id)} aria-label="Mark as tested" />
+            <span>{children}</span>
+            <CollapseButton collapsed={collapsed.has(id)} onClick={() => toggleCollapse(id)} />
+          </>
+        ) : children}
       </h2>
     ),
     h3: ({ id, children }) => (
       <h3 id={id} className={testCases.has(id) ? 'case-heading' : undefined}>
-        {testCases.has(id) && (
-          <input type="checkbox" checked={done.has(id)} onChange={() => toggle(id)} aria-label="Mark as tested" />
-        )}
-        {children}
+        {testCases.has(id) ? (
+          <>
+            <input type="checkbox" checked={done.has(id)} onChange={() => toggle(id)} aria-label="Mark as tested" />
+            <span>{children}</span>
+            <CollapseButton collapsed={collapsed.has(id)} onClick={() => toggleCollapse(id)} />
+          </>
+        ) : children}
       </h3>
     ),
+    div: ({ 'data-case-body': caseId, children, ...props }) => {
+      if (caseId && collapsed.has(caseId)) return null;
+      return <div {...props}>{children}</div>;
+    },
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
     table: ({ children }) => <div className="table-wrap"><table>{children}</table></div>,
     img: ({ src, alt }) => (
       <img src={src} alt={alt} className="zoomable" onClick={() => setZoom({ src, alt })} />
     ),
-  }), [testCases, done, toggle]);
+  }), [testCases, done, toggle, collapsed, toggleCollapse]);
 
   // New plan or view: start from the top.
   useEffect(() => { scrollRoot.current?.scrollTo(0, 0); }, [plan.id, view]);
@@ -79,17 +133,16 @@ export default function PlanView({ plan, terms }) {
           {plan.source && <> · <a href={plan.source} target="_blank" rel="noopener noreferrer">original comment</a></>}
         </p>
         <div className="view-bar">
-          <span className="view-bar-label">View</span>
-          <div className="view-switch" role="group" aria-label="View">
-            <button type="button" className={view === 'summary' ? 'active' : ''} aria-pressed={view === 'summary'} onClick={() => changeView('summary')}>
-              Summary<span className="view-hint">do / test / expect</span>
+          <div className="view-switch" role="tablist" aria-label="View">
+            <button type="button" role="tab" className={view === 'summary' ? 'active' : ''} aria-selected={view === 'summary'} title="What to do, how to test, and expected results" onClick={() => changeView('summary')}>
+              Summary
             </button>
-            <button type="button" className={view === 'full' ? 'active' : ''} aria-pressed={view === 'full'} onClick={() => changeView('full')}>
-              Full plan<span className="view-hint">everything</span>
+            <button type="button" role="tab" className={view === 'full' ? 'active' : ''} aria-selected={view === 'full'} title="Full test plan document" onClick={() => changeView('full')}>
+              Full plan
             </button>
             {plan.verified && (
-              <button type="button" className={view === 'verified' ? 'active' : ''} aria-pressed={view === 'verified'} onClick={() => changeView('verified')}>
-                Verified<span className="view-hint">input / output / match</span>
+              <button type="button" role="tab" className={view === 'verified' ? 'active' : ''} aria-selected={view === 'verified'} title="Recorded run: input, output, and match" onClick={() => changeView('verified')}>
+                Verified
               </button>
             )}
           </div>
@@ -97,7 +150,7 @@ export default function PlanView({ plan, terms }) {
         {view === 'verified' && plan.verified
           ? <VerifiedView verified={plan.verified} />
           : view === 'summary' || (view === 'verified' && !plan.verified)
-          ? <SummaryView plan={plan} terms={terms} done={done} toggle={toggle} onZoom={setZoom} />
+          ? <SummaryView plan={plan} terms={terms} done={done} toggle={toggle} collapsed={collapsed} toggleCollapse={toggleCollapse} onZoom={setZoom} />
           : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>{plan.body}</ReactMarkdown>}
       </main>
       <Outline key={view} headings={outline} scrollRoot={scrollRoot} testCases={testCases} done={done} toggle={toggle} />

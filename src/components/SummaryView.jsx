@@ -5,6 +5,7 @@ import rehypeMark from '../rehypeMark.js';
 import { calloutClass } from '../callouts.js';
 import { parsePlan } from '../cases.js';
 import CodeBlock from './CodeBlock.jsx';
+import CollapseButton from './CollapseButton.jsx';
 
 function Md({ children, terms, onZoom }) {
   const rehypePlugins = useMemo(() => [[rehypeMark, { terms }]], [terms]);
@@ -29,7 +30,7 @@ function Part({ n, label, className, children }) {
 
 // One card per test case with the three things a tester needs:
 // what to do, how to test it, and what the result should be.
-export default function SummaryView({ plan, terms, done, toggle, onZoom }) {
+export default function SummaryView({ plan, terms, done, toggle, collapsed, toggleCollapse, onZoom }) {
   const { overview, setup, cases } = useMemo(() => parsePlan(plan.body), [plan.body]);
   const md = (text) => <Md terms={terms} onZoom={onZoom}>{text}</Md>;
 
@@ -49,30 +50,39 @@ export default function SummaryView({ plan, terms, done, toggle, onZoom }) {
           {md(setup)}
         </details>
       )}
-      {cases.map((c) => (
-        <section key={c.id} id={c.id} className={`case-card${done.has(c.id) ? ' done' : ''}`}>
-          <h2 className="case-card-title">
-            <input type="checkbox" checked={done.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Mark ${c.label} as tested`} />
-            {c.label}
-          </h2>
-          <Part n="1" label="What to do" className="part-goal">
-            {c.title && <p className="case-goal-title">{c.title}</p>}
-            {md(c.goal)}
-          </Part>
-          <Part n="2" label="How to test" className="part-steps">
-            {c.steps ? md(c.steps) : <p className="meta">No steps.</p>}
-          </Part>
-          <Part n="3" label="What you should get" className="part-expected">
-            {c.expected ? md(c.expected) : <p className="meta">No expected results.</p>}
-          </Part>
-          {c.extra.map((x) => (
-            <details key={x.title} className="summary-extra">
-              <summary>{x.title}</summary>
-              {md(x.md)}
-            </details>
-          ))}
-        </section>
-      ))}
+      {cases.map((c) => {
+        const isCollapsed = collapsed.has(c.id);
+        return (
+          <section key={c.id} id={c.id} className={`case-card${done.has(c.id) ? ' done' : ''}${isCollapsed ? ' collapsed' : ''}`}>
+            <h2 className="case-card-title">
+              <input type="checkbox" checked={done.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Mark ${c.label} as tested`} />
+              {c.label}
+              {isCollapsed && c.title && <span className="v-case-title">{c.title}</span>}
+              <CollapseButton collapsed={isCollapsed} onClick={() => toggleCollapse(c.id)} />
+            </h2>
+            {!isCollapsed && (
+              <>
+                <Part n="1" label="What to do" className="part-goal">
+                  {c.title && <p className="case-goal-title">{c.title}</p>}
+                  {md(c.goal)}
+                </Part>
+                <Part n="2" label="How to test" className="part-steps">
+                  {c.steps ? md(c.steps) : <p className="meta">No steps.</p>}
+                </Part>
+                <Part n="3" label="What you should get" className="part-expected">
+                  {c.expected ? md(c.expected) : <p className="meta">No expected results.</p>}
+                </Part>
+                {c.extra.map((x) => (
+                  <details key={x.title} className="summary-extra">
+                    <summary>{x.title}</summary>
+                    {md(x.md)}
+                  </details>
+                ))}
+              </>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
