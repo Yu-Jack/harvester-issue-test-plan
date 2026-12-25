@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
-const keyOf = (planId) => `test-progress:${planId}`;
-
-const load = (key) => {
+const loadSet = (key) => {
   try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set(); }
+};
+
+const saveSet = (key, set) => {
+  try { localStorage.setItem(key, JSON.stringify([...set])); } catch { /* ignore */ }
 };
 
 // Test cases are the h3 headings under the "Test Cases" h2, or the
@@ -20,20 +22,35 @@ export function testCaseIds(headings) {
   return ids;
 }
 
-// Checked test cases per plan, kept in localStorage (per browser).
-export function useProgress(planId) {
-  const key = keyOf(planId);
-  const [done, setDone] = useState(() => load(key));
-  useEffect(() => { setDone(load(key)); }, [key]);
+// Persisted Set<string> in localStorage (per browser).
+export function useStoredSet(key) {
+  const [items, setItems] = useState(() => loadSet(key));
+  useEffect(() => { setItems(loadSet(key)); }, [key]);
 
   const toggle = useCallback((id) => {
-    setDone((prev) => {
+    setItems((prev) => {
       const next = new Set(prev);
       if (!next.delete(id)) next.add(id);
-      localStorage.setItem(key, JSON.stringify([...next]));
+      saveSet(key, next);
       return next;
     });
   }, [key]);
 
+  const set = useCallback((id, on) => {
+    setItems((prev) => {
+      if (prev.has(id) === on) return prev;
+      const next = new Set(prev);
+      if (on) next.add(id); else next.delete(id);
+      saveSet(key, next);
+      return next;
+    });
+  }, [key]);
+
+  return { items, toggle, set };
+}
+
+// Checked test cases per plan, kept in localStorage (per browser).
+export function useProgress(planId) {
+  const { items: done, toggle } = useStoredSet(`test-progress:${planId}`);
   return { done, toggle };
 }

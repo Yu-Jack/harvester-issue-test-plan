@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeMark from '../rehypeMark.js';
 import { extractHeadings, rehypeHeadingIds } from '../headings.js';
 import { calloutClass } from '../callouts.js';
-import { testCaseIds, useProgress } from '../progress.js';
+import { testCaseIds, useProgress, useStoredSet } from '../progress.js';
 import CodeBlock from './CodeBlock.jsx';
 import CollapseButton from './CollapseButton.jsx';
 import Lightbox from './Lightbox.jsx';
@@ -69,15 +69,7 @@ export default function PlanView({ plan, terms }) {
     [testCases, terms],
   );
   const { done, toggle } = useProgress(plan.id);
-  const [collapsed, setCollapsed] = useState(() => new Set());
-  useEffect(() => { setCollapsed(new Set()); }, [plan.id]);
-  const toggleCollapse = useCallback((id) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  const { items: collapsed, toggle: toggleCollapse } = useStoredSet(`plan-collapsed:${plan.id}`);
   const components = useMemo(() => ({
     p: ({ node, children }) => <p className={calloutClass(node)}>{children}</p>,
     h2: ({ id, children }) => (
@@ -134,21 +126,21 @@ export default function PlanView({ plan, terms }) {
         </p>
         <div className="view-bar">
           <div className="view-switch" role="tablist" aria-label="View">
-            <button type="button" role="tab" className={view === 'summary' ? 'active' : ''} aria-selected={view === 'summary'} title="What to do, how to test, and expected results" onClick={() => changeView('summary')}>
-              Summary
+            <button type="button" role="tab" className={view === 'summary' ? 'active' : ''} aria-selected={view === 'summary'} title="Task-based checklist: what to do, how to test, and expected results" onClick={() => changeView('summary')}>
+              Checklist
             </button>
-            <button type="button" role="tab" className={view === 'full' ? 'active' : ''} aria-selected={view === 'full'} title="Full test plan document" onClick={() => changeView('full')}>
-              Full plan
+            <button type="button" role="tab" className={view === 'full' ? 'active' : ''} aria-selected={view === 'full'} title="Complete markdown test plan document" onClick={() => changeView('full')}>
+              Full Doc
             </button>
             {plan.verified && (
-              <button type="button" role="tab" className={view === 'verified' ? 'active' : ''} aria-selected={view === 'verified'} title="Recorded run: input, output, and match" onClick={() => changeView('verified')}>
-                Verified
+              <button type="button" role="tab" className={view === 'verified' ? 'active' : ''} aria-selected={view === 'verified'} title="Recorded verification run: input, output, and match" onClick={() => changeView('verified')}>
+                Test Results
               </button>
             )}
           </div>
         </div>
         {view === 'verified' && plan.verified
-          ? <VerifiedView verified={plan.verified} />
+          ? <VerifiedView planId={plan.id} verified={plan.verified} />
           : view === 'summary' || (view === 'verified' && !plan.verified)
           ? <SummaryView plan={plan} terms={terms} done={done} toggle={toggle} collapsed={collapsed} toggleCollapse={toggleCollapse} onZoom={setZoom} />
           : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={components}>{plan.body}</ReactMarkdown>}

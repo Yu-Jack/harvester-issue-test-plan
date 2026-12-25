@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useStoredSet } from '../progress.js';
 import CodeBlock from './CodeBlock.jsx';
 import CollapseButton from './CollapseButton.jsx';
 
@@ -19,16 +19,8 @@ const caseResult = (steps) => {
 
 // Recorded run of the plan: per step the exact input, the real output, the
 // expected output and whether they matched. Data comes from verified/<plan-id>.json.
-export default function VerifiedView({ verified }) {
-  const [collapsed, setCollapsed] = useState(() => new Set());
-  useEffect(() => { setCollapsed(new Set()); }, [verified]);
-  const toggleCollapse = (label) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(label)) next.add(label);
-      return next;
-    });
-  };
+export default function VerifiedView({ planId, verified }) {
+  const { items: collapsed, toggle: toggleCollapse } = useStoredSet(`plan-verified-collapsed:${planId}`);
   const all = verified.cases.flatMap((c) => c.steps);
   const count = (r) => all.filter((s) => s.result === r).length;
   return (

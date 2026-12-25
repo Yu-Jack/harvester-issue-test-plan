@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeMark from '../rehypeMark.js';
 import { calloutClass } from '../callouts.js';
 import { parsePlan } from '../cases.js';
+import { useStoredSet } from '../progress.js';
 import CodeBlock from './CodeBlock.jsx';
 import CollapseButton from './CollapseButton.jsx';
 
@@ -32,20 +33,29 @@ function Part({ n, label, className, children }) {
 // what to do, how to test it, and what the result should be.
 export default function SummaryView({ plan, terms, done, toggle, collapsed, toggleCollapse, onZoom }) {
   const { overview, setup, cases } = useMemo(() => parsePlan(plan.body), [plan.body]);
+  const { items: openDetails, set: setDetailsOpen } = useStoredSet(`plan-details-open:${plan.id}`);
   const md = (text) => <Md terms={terms} onZoom={onZoom}>{text}</Md>;
 
-  if (!cases.length) return <p className="meta">No test cases found in this plan, use the full view.</p>;
+  if (!cases.length) return <p className="meta">No test cases found in this plan, switch to Full Doc.</p>;
 
   return (
     <div className="summary">
       {overview && (
-        <details className="summary-extra">
+        <details
+          className="summary-extra"
+          open={openDetails.has('overview')}
+          onToggle={(e) => setDetailsOpen('overview', e.currentTarget.open)}
+        >
           <summary>Background</summary>
           {md(overview)}
         </details>
       )}
       {setup && (
-        <details className="summary-extra">
+        <details
+          className="summary-extra"
+          open={openDetails.has('setup')}
+          onToggle={(e) => setDetailsOpen('setup', e.currentTarget.open)}
+        >
           <summary>Before you start: setup</summary>
           {md(setup)}
         </details>
@@ -72,12 +82,20 @@ export default function SummaryView({ plan, terms, done, toggle, collapsed, togg
                 <Part n="3" label="What you should get" className="part-expected">
                   {c.expected ? md(c.expected) : <p className="meta">No expected results.</p>}
                 </Part>
-                {c.extra.map((x) => (
-                  <details key={x.title} className="summary-extra">
-                    <summary>{x.title}</summary>
-                    {md(x.md)}
-                  </details>
-                ))}
+                {c.extra.map((x) => {
+                  const key = `${c.id}:${x.title}`;
+                  return (
+                    <details
+                      key={x.title}
+                      className="summary-extra"
+                      open={openDetails.has(key)}
+                      onToggle={(e) => setDetailsOpen(key, e.currentTarget.open)}
+                    >
+                      <summary>{x.title}</summary>
+                      {md(x.md)}
+                    </details>
+                  );
+                })}
               </>
             )}
           </section>
